@@ -1,0 +1,10 @@
+---
+anthropic_proxy_user: anthropic-proxy
+anthropic_proxy_group: anthropic-proxy
+anthropic_proxy_install_path: /opt/anthropic-proxy
+anthropic_proxy_host: "0.0.0.0"
+anthropic_proxy_port: 8443
+anthropic_proxy_dashboard_port: 9090
+anthropic_proxy_upstream_url: "https://api.anthropic.com"
+anthropic_proxy_log_level: info
+anthropic_proxy_log_requests: true

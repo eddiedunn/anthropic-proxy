@@ -1,0 +1,35 @@
+# Virtual environments
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# AI assistant memory
+.pai-memory/
+
+# TLS certificates (local dev)
+server.key
+server.crt
+*.pem
+
+# Environment files
+.env
+*.env
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# pytest
+.pytest_cache/

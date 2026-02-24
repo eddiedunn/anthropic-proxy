@@ -1,0 +1,42 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Anthropic API Reverse Proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ anthropic_proxy_user }}
+Group={{ anthropic_proxy_group }}
+WorkingDirectory={{ anthropic_proxy_install_path }}/app
+EnvironmentFile={{ anthropic_proxy_install_path }}/anthropic-proxy.env
+
+ExecStart={{ anthropic_proxy_install_path }}/app/.venv/bin/uvicorn \
+    anthropic_proxy.main:app \
+    --host {{ anthropic_proxy_host }} \
+    --port {{ anthropic_proxy_port }} \
+    --ssl-keyfile {{ anthropic_proxy_install_path }}/server.key \
+    --ssl-certfile {{ anthropic_proxy_install_path }}/server.crt \
+    --log-level {{ anthropic_proxy_log_level }} \
+    --no-access-log
+
+Restart=on-failure
+RestartSec=5
+StartLimitInterval=60s
+StartLimitBurst=3
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=anthropic-proxy
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ anthropic_proxy_install_path }}
+PrivateTmp=true
+MemoryMax=512M
+MemoryHigh=384M
+CPUQuota=50%
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

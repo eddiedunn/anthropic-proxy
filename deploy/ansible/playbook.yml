@@ -1,0 +1,8 @@
+---
+- name: Deploy Anthropic API Proxy
+  hosts: proxy
+  become: true
+  gather_facts: true
+
+  roles:
+    - anthropic_proxy

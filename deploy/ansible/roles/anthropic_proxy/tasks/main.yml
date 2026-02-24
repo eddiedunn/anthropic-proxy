@@ -1,0 +1,100 @@
+---
+- name: Create anthropic-proxy system user
+  ansible.builtin.user:
+    name: "{{ anthropic_proxy_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ anthropic_proxy_install_path }}"
+    create_home: false
+
+- name: Create directory structure
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ anthropic_proxy_user }}"
+    group: "{{ anthropic_proxy_group }}"
+    mode: "0755"
+  loop:
+    - "{{ anthropic_proxy_install_path }}"
+    - "{{ anthropic_proxy_install_path }}/app"
+
+- name: Install uv
+  ansible.builtin.shell: |
+    if ! command -v /usr/local/bin/uv &>/dev/null; then
+      curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 sh
+      cp ~/.local/bin/uv /usr/local/bin/uv
+    fi
+  args:
+    creates: /usr/local/bin/uv
+
+- name: Sync proxy source code
+  ansible.builtin.synchronize:
+    src: "{{ playbook_dir }}/../../"
+    dest: "{{ anthropic_proxy_install_path }}/app/"
+    delete: true
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=.venv"
+      - "--exclude=deploy"
+      - "--exclude=__pycache__"
+  notify: restart anthropic-proxy
+
+- name: Create venv and install dependencies
+  ansible.builtin.shell: |
+    cd {{ anthropic_proxy_install_path }}/app
+    /usr/local/bin/uv sync
+  args:
+    creates: "{{ anthropic_proxy_install_path }}/app/.venv/bin/uvicorn"
+  notify: restart anthropic-proxy
+
+- name: Deploy environment file
+  ansible.builtin.template:
+    src: anthropic-proxy.env.j2
+    dest: "{{ anthropic_proxy_install_path }}/anthropic-proxy.env"
+    owner: root
+    group: "{{ anthropic_proxy_group }}"
+    mode: "0640"
+  notify: restart anthropic-proxy
+
+- name: Deploy systemd service
+  ansible.builtin.template:
+    src: anthropic-proxy.service.j2
+    dest: /etc/systemd/system/anthropic-proxy.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - reload systemd
+    - restart anthropic-proxy
+
+- name: Enable and start service
+  ansible.builtin.systemd:
+    name: anthropic-proxy.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Allow proxy HTTPS port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ anthropic_proxy_port }}"
+    proto: tcp
+    comment: "anthropic-proxy HTTPS"
+
+- name: Allow dashboard HTTP port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ anthropic_proxy_dashboard_port }}"
+    proto: tcp
+    comment: "anthropic-proxy dashboard (HTTP)"
+
+- name: Wait for proxy to be ready
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ anthropic_proxy_port }}/health"
+    method: GET
+    status_code: 200
+    validate_certs: false
+  register: proxy_health
+  until: proxy_health.status == 200
+  retries: 10
+  delay: 3
